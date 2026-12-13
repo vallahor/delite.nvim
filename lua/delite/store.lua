@@ -75,12 +75,18 @@ end
 ---@param right string
 ---@param disable_right? boolean
 ---@param context table
-local function insert_pair_rule(left, right, disable_right, context)
+---@param raw_left? string
+---@param raw_right? string
+local function insert_pair_rule(left, right, disable_right, context, raw_left, raw_right)
 	local pair = {
 		pattern = {
 			left = left .. "$",
 			right = "^" .. right,
 		},
+		raw = (raw_left and raw_right) and {
+			left = raw_left,
+			right = raw_right,
+		} or nil,
 		disable_right = disable_right or false,
 		not_filetypes = nil,
 	}
@@ -107,7 +113,7 @@ function M.insert_pair(config, opts)
 	local left = config_mod.escape_pattern(config.left)
 	local right = config_mod.escape_pattern(config.right)
 
-	insert_pair_rule(left, right, config.disable_right, context)
+	insert_pair_rule(left, right, config.disable_right, context, config.left, config.right)
 end
 
 ---@param config { left: string, right: string, disable_right?: boolean }
@@ -127,10 +133,13 @@ function M.insert_default_pairs_priority(config, opts)
 			left = left .. "$",
 			right = "^" .. right,
 		},
+		raw = {
+			left = config.left,
+			right = config.right,
+		},
 		disable_right = config.disable_right or false,
 		not_filetypes = nil,
 	}
-
 	if opts.not_filetypes then
 		pair.not_filetypes = {}
 		for _, filetype in ipairs(opts.not_filetypes) do
@@ -207,12 +216,17 @@ function M.edit_default_pairs(pattern, config)
 		if pair.pattern.left == target then
 			if config.left ~= nil then
 				pair.pattern.left = config_mod.escape_pattern(config.left) .. "$"
+				if pair.raw then
+					pair.raw.left = config.left
+				end
 			end
 
 			if config.right ~= nil then
 				pair.pattern.right = "^" .. config_mod.escape_pattern(config.right)
+				if pair.raw then
+					pair.raw.right = config.right
+				end
 			end
-
 			if config.disable_right ~= nil then
 				pair.disable_right = config.disable_right
 			end

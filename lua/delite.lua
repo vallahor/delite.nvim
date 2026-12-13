@@ -101,6 +101,14 @@ local function repeat_next_word_normal(count)
 	actions.next_word_normal(M.config, count)
 end
 
+local function repeat_previous_normal(count)
+	actions.previous_normal(M.config, count)
+end
+
+local function repeat_next_normal(count)
+	actions.next_normal(M.config, count)
+end
+
 M.previous_word_normal_mode = function()
 	run_repeatable(repeat_previous_word_normal)
 end
@@ -110,14 +118,11 @@ M.next_word_normal_mode = function()
 end
 
 M.previous_normal_mode = function()
-	local row, col = unpack(vim.api.nvim_win_get_cursor(0))
-	local line = vim.api.nvim_get_current_line()
-	actions.delete(config_mod.keys.x, row - 1, matcher.utf8_char_end(line, col), config_mod.direction.left, M.config)
+	run_repeatable(repeat_previous_normal)
 end
 
 M.next_normal_mode = function()
-	local row, col = unpack(vim.api.nvim_win_get_cursor(0))
-	actions.delete(config_mod.keys.x, row - 1, col + 1, config_mod.direction.right, M.config)
+	run_repeatable(repeat_next_normal)
 end
 
 M.join = function(opts)
@@ -131,6 +136,10 @@ end
 
 M.subword_prev = function()
 	actions.subword_prev(M.config)
+end
+
+M.subword_end = function()
+	actions.subword_end(M.config)
 end
 
 M.subword_inner = function()

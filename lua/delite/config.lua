@@ -40,6 +40,7 @@ M.DEFAULT_CONFIG = {
 	split_acronym = false, -- When true, `|XMLHttpRequest` splits before `Http` (`|HttpRequest`); when false, `|WORDword` deletes `WORD`.
 	delimiters = nil, -- Optional list of delimiter characters/strings (e.g. { "_", "-", "/", "." }).
 	consume_delimiter = false, -- When true and `delimiters` is set, deletes an adjacent delimiter together with the subword.
+	skip_delimiters = false, -- When true, subword motions (`subword_next`, `subword_prev`, `subword_end`) skip delimiter tokens.
 	join_line = {
 		separator = " ",
 		times = 1,
@@ -69,25 +70,29 @@ function M.build(user_config)
 	local optional_space = (cfg.allow_surrounding_space and "%s?") or ""
 	local vim_optional_space = (cfg.allow_surrounding_space and "\\s\\?") or ""
 
-	cfg._compiled = {
-		seek_spaces = {
-			left = "%s*$",
-			right = "^%s*",
-		},
-		seek_punctuation = {
-			left = "%p" .. optional_space .. "$",
-			right = "^" .. optional_space .. "%p",
-		},
-		allowed_multi_punctuation = {
-			left = string.format("[%s]*%s$", M.escape_pattern(cfg.allowed_multi_punctuation.left), optional_space),
-			right = string.format("^%s[%s]*", optional_space, M.escape_pattern(cfg.allowed_multi_punctuation.right)),
-		},
-		vim_optional_space = vim_optional_space,
-		use_custom_defaults = user_config ~= nil and user_config.defaults ~= nil,
-		custom_defaults = nil,
-		delimiters_map = nil,
-		delimiter_regex = nil,
-		vim_defaults = {
+		local function build_byte_set(str)
+			local set = {}
+			for i = 1, #str do
+				set[str:byte(i)] = true
+			end
+			return set
+		end
+
+		cfg._compiled = {
+			seek_punctuation = {
+				left = "%p" .. optional_space .. "$",
+				right = "^" .. optional_space .. "%p",
+			},
+			allowed_multi_punctuation_bytes = {
+				left = build_byte_set(cfg.allowed_multi_punctuation.left),
+				right = build_byte_set(cfg.allowed_multi_punctuation.right),
+			},
+			vim_optional_space = vim_optional_space,
+			use_custom_defaults = user_config ~= nil and user_config.defaults ~= nil,
+			custom_defaults = nil,
+			delimiters_map = nil,
+			delimiters_list = nil,
+			vim_defaults = {
 			left = {
 				vim.regex("[[:digit:]]\\{2,}" .. vim_optional_space .. "$"),
 				vim.regex("[[:upper:]]\\{2,}" .. vim_optional_space .. "$"),
@@ -132,30 +137,24 @@ function M.build(user_config)
 		cfg._compiled.custom_defaults = compiled_defaults
 	end
 
-	if type(cfg.delimiters) == "table" and #cfg.delimiters > 0 then
-		local escaped_parts = {}
-		local dmap = {}
-		for _, d in ipairs(cfg.delimiters) do
-			if type(d) == "string" and #d > 0 then
-				dmap[d] = true
-				table.insert(escaped_parts, M.escape_vim_regex(d))
+		if type(cfg.delimiters) == "table" and #cfg.delimiters > 0 then
+			local raw_list = {}
+			local dmap = {}
+			for _, d in ipairs(cfg.delimiters) do
+				if type(d) == "string" and #d > 0 and not dmap[d] then
+					dmap[d] = true
+					table.insert(raw_list, d)
+				end
+			end
+			if #raw_list > 0 then
+				-- Sort longer delimiters first so multi-char delimiters match before single-char ones.
+				table.sort(raw_list, function(a, b)
+					return #a > #b
+				end)
+				cfg._compiled.delimiters_map = dmap
+				cfg._compiled.delimiters_list = raw_list
 			end
 		end
-		if #escaped_parts > 0 then
-			-- Sort longer delimiters first so multi-char delimiters match before single-char ones.
-			table.sort(escaped_parts, function(a, b)
-				return #a > #b
-			end)
-			local alternation = "\\(" .. table.concat(escaped_parts, "\\|") .. "\\)"
-			cfg._compiled.delimiters_map = dmap
-			cfg._compiled.delimiter_regex = {
-				left = vim.regex(alternation .. vim_optional_space .. "$"),
-				right = vim.regex("^" .. vim_optional_space .. alternation),
-				left_bare = vim.regex(alternation .. "$"),
-				right_bare = vim.regex("^" .. alternation),
-			}
-		end
-	end
 
 	return cfg
 end
