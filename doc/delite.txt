@@ -1,0 +1,113 @@
+*delite.txt*  Delimiter-aware subword and pair deletion for Neovim
+
+==============================================================================
+CONTENTS                                                     *delite-contents*
+
+  1. Introduction ............................................. |delite-intro|
+  2. Configuration ........................................... |delite-config|
+  3. Functions ................................................. |delite-api|
+  4. Motions & Text-Objects ............................... |delite-motions|
+
+==============================================================================
+1. INTRODUCTION                                                 *delite-intro*
+
+delite.nvim enhances deletion in Insert and Normal modes for words of any case
+style (`camelCase`, `PascalCase`, `snake_case`, `kebab-case`, acronyms, UTF-8
+accented words), pairs, custom delimiters, and custom patterns/rules.
+
+==============================================================================
+2. CONFIGURATION                                               *delite-config*
+
+Call `require("delite").setup(opts)` with any subset of the following options:
+
+  delete_blank_lines_until_non_whitespace (boolean, default: true)
+      Deletes blank lines, spaces, and tabs until a non-whitespace character
+      or BOF/EOF when at the edge of a line.
+
+  multi_punctuation (boolean, default: true)
+      Groups repeated punctuation sequences like `!==`, `...`, `++`, `===`.
+
+  disable_undo (boolean, default: false)
+      When false, breaks undo chunks before each deletion in Insert mode.
+
+  disable_right (boolean, default: false)
+      Disables pair and rule matching on the right side.
+
+  disable_right_default_pairs (boolean, default: false)
+      Disables right-side matching only for `default_pairs`.
+
+  allow_surrounding_space (boolean, default: true)
+      Allows an optional single space adjacent to the word/punctuation match.
+
+  split_acronym (boolean, default: false)
+      When true, `|XMLHttpRequest` stops before `Http` (`|HttpRequest`).
+      When false, consecutive uppercase letters are consumed together
+      (`|WORDword` -> `|word`).
+
+  delimiters (string[] | nil, default: nil)
+      List of custom delimiter strings (e.g. `{ "_", "-", "/", "::" }`).
+
+  consume_delimiter (boolean, default: false)
+      When true and `delimiters` is set, deletes an adjacent delimiter
+      together with the subword (e.g. `foo_bar|` -> `foo|`).
+
+  join_line (table, default: { separator = " ", times = 1 })
+      Default separator and repetition count for `delite.join()`.
+
+  default_pairs (table[])
+      Default punctuation pairs (`()`, `{}`, `[]`, `''`, `""`, `` `` ``, `<>`).
+
+  defaults (table[] | nil, default: nil)
+      When nil, uses built-in UTF-8 aware subword matchers. When set, uses
+      custom Lua patterns `{ { left = "...", right = "..." }, ... }`.
+
+  allowed_multi_punctuation (table)
+      Characters allowed to group in `multi_punctuation` mode.
+
+==============================================================================
+3. FUNCTIONS                                                      *delite-api*
+
+  delite.setup({opts})                                        *delite.setup()*
+      Initializes or resets delite.nvim configuration. Safe to call multiple
+      times.
+
+  delite.previous_word()                              *delite.previous_word()*
+  delite.next_word()                                      *delite.next_word()*
+      Delete the previous or next subword/delimiter/pair in Insert mode.
+
+  delite.previous()                                        *delite.previous()*
+  delite.next()                                                *delite.next()*
+      Delete matching pairs or fall back to `<BS>` / `<Del>` in Insert mode.
+
+  delite.previous_word_normal_mode()        *delite.previous_word_normal_mode()*
+  delite.next_word_normal_mode()                *delite.next_word_normal_mode()*
+      Delete subwords in Normal mode. Supports `[count]` and dot-repeat (`.`).
+
+  delite.previous_normal_mode()                  *delite.previous_normal_mode()*
+  delite.next_normal_mode()                          *delite.next_normal_mode()*
+      Delete matching pairs or fall back to `x` in Normal mode.
+
+  delite.join({opts})                                          *delite.join()*
+      Join lines without moving the cursor.
+
+  delite.insert_pair({config}, {opts})                  *delite.insert_pair()*
+  delite.insert_default_pairs_priority({config}, {opts})
+  delite.insert_rule({config}, {opts})                  *delite.insert_rule()*
+  delite.insert_pattern({config}, {opts})            *delite.insert_pattern()*
+  delite.edit_default_pairs({pattern}, {config})
+  delite.remove_pattern_from_default_pairs({pattern})
+
+==============================================================================
+4. MOTIONS & TEXT-OBJECTS                                     *delite-motions*
+
+  delite.subword_next()                                *delite.subword_next()*
+  delite.subword_prev()                                *delite.subword_prev()*
+      Move to the next or previous subword/delimiter boundary. Usable in
+      Normal, Visual, and Operator-pending modes (`d`, `c`, `y`, `v`).
+
+  delite.subword_inner()                              *delite.subword_inner()*
+  delite.subword_around()                            *delite.subword_around()*
+      Select the inner or around subword (including adjacent delimiter/space)
+      in Visual and Operator-pending modes.
+
+vim:tw=78:ts=8:ft=help:norl:

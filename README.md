@@ -38,6 +38,12 @@ return {
         vim.keymap.set("n", "<c-s-j>", function() 
             delite.join({ separator = " -- ", times = 2 })
         end)
+
+        -- Optional subword motions and text-objects (works with d, c, y, v)
+        vim.keymap.set({ "n", "x", "o" }, "<leader>w", delite.subword_next)
+        vim.keymap.set({ "n", "x", "o" }, "<leader>b", delite.subword_prev)
+        vim.keymap.set({ "x", "o" }, "i<leader>w", delite.subword_inner)
+        vim.keymap.set({ "x", "o" }, "a<leader>w", delite.subword_around)
     end
 }
 ```
@@ -117,7 +123,7 @@ value_list = [%{                   |   value_list = [|, %{}]
 |}, %{}]                           |     
 
 
-delite.insert_rule({ left = '~%u"""', right = '"""', { filetypes = { "elixir" } } })
+delite.insert_rule({ left = '~%u"""', right = '"""' }, { filetypes = { "elixir" } })
 Before: <c-bs> (delite.previous_word) | After:
 def render(assigns) do                | def render(assigns) do 
   ~H"""|                              |   |    
@@ -213,14 +219,13 @@ delite.insert_default_pairs_priority({ left = "%{", right = "}" })
 
 -- Create rules that only works in the filetypes specified.
 -- Rule for: %{}
-delite.insert_rule({ left = "%%{", right = "}", { filetypes = { "elixir" } } })
+delite.insert_rule({ left = "%%{", right = "}" }, { filetypes = { "elixir" } })
 -- Rule for: ~H""" """ and any other uppercase.
-delite.insert_rule({ left = '~%u"""', right = '"""', { filetypes = { "elixir" } } })
+delite.insert_rule({ left = '~%u"""', right = '"""' }, { filetypes = { "elixir" } })
 -- Rule for: markdown
-delite.insert_rule({ left = "```%w*", right = "```", { filetypes = { "markdown" } } })
+delite.insert_rule({ left = "```%w*", right = "```" }, { filetypes = { "markdown" } })
 -- Create a global rule and ignores when the filetype is `html`
-delite.insert_rule({ left = "<>", right = "</>", { not_filetypes = { "html" } } })
-
+delite.insert_rule({ left = "<>", right = "</>" }, { not_filetypes = { "html" } })
 --- insert_pattern
 ---@param config { pattern: string, prefix?: string, suffix?: string, disable_right?: boolean }
 ---@param opts? { filetypes?: string[], not_filetypes?: string[] }
@@ -240,6 +245,9 @@ setup:
   disable_right = false, -- Disables all pairs and rules for the right side.
   disable_right_default_pairs = false, -- Disables right-side behavior only for the default pairs.
   allow_surrounding_space = true, -- Whether to allow spaces around the word pattern (`%s?`) in `defaults`.
+  split_acronym = false, -- When true, `|XMLHttpRequest` stops before `Http` (`|HttpRequest`); when false, `|WORDword` deletes `WORD`.
+  delimiters = nil, -- Optional list of custom delimiter strings (e.g. { "_", "-", "/", "::" }).
+  consume_delimiter = false, -- When true and `delimiters` is set, deletes an adjacent delimiter with the subword.
   join_line = {
     separator = " ",
     times = 1,
@@ -276,4 +284,11 @@ setup:
       right = ".,!?:;@#$%&*_+<>=~|/\\-",
   },
 }
+```
+
+## Tests
+
+Run the headless Neovim test suite:
+```sh
+nvim --headless -u NONE -l tests/run.lua
 ```
