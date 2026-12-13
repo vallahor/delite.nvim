@@ -84,3 +84,20 @@ vim.api.nvim_buf_set_lines(buf, 0, -1, false, blank_lines)
 bench("eat_empty_lines (500 blank lines)", 200, function()
 	matcher.eat_empty_lines(buf, "start", 0, 6, "right", delite.config._compiled)
 end)
+
+-- 7. find_pair_edit on 51 KB line (literal pair at end)
+local pair_line = string.rep("fooBarBaz_qux123 ", 3000) .. "()"
+vim.api.nvim_buf_set_lines(buf, 0, -1, false, { pair_line })
+bench("find_pair_edit (51 KB line, end)", 200, function()
+	local ctx = {
+		direction = "left",
+		line = {
+			text = pair_line,
+			slice = nil,
+			row = 0,
+			col = #pair_line - 1,
+		},
+		lookup_line = { valid = true },
+	}
+	matcher.find_pair_edit(buf, ctx, "lua", delite.config)
+end)

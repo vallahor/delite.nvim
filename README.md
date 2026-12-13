@@ -42,6 +42,7 @@ return {
         -- Optional subword motions and text-objects (works with d, c, y, v)
         vim.keymap.set({ "n", "x", "o" }, "<leader>w", delite.subword_next)
         vim.keymap.set({ "n", "x", "o" }, "<leader>b", delite.subword_prev)
+        vim.keymap.set({ "n", "x", "o" }, "<leader>e", delite.subword_end)
         vim.keymap.set({ "x", "o" }, "i<leader>w", delite.subword_inner)
         vim.keymap.set({ "x", "o" }, "a<leader>w", delite.subword_around)
     end
@@ -248,6 +249,7 @@ setup:
   split_acronym = false, -- When true, `|XMLHttpRequest` stops before `Http` (`|HttpRequest`); when false, `|WORDword` deletes `WORD`.
   delimiters = nil, -- Optional list of custom delimiter strings (e.g. { "_", "-", "/", "::" }).
   consume_delimiter = false, -- When true and `delimiters` is set, deletes an adjacent delimiter with the subword.
+  skip_delimiters = false, -- When true, subword motions (`subword_next`, `subword_prev`, `subword_end`) skip delimiter tokens.
   join_line = {
     separator = " ",
     times = 1,

@@ -51,6 +51,10 @@ Call `require("delite").setup(opts)` with any subset of the following options:
       When true and `delimiters` is set, deletes an adjacent delimiter
       together with the subword (e.g. `foo_bar|` -> `foo|`).
 
+  skip_delimiters (boolean, default: false)
+      When true, `subword_next`, `subword_prev`, and `subword_end` skip
+      configured delimiter tokens instead of stopping on them.
+
   join_line (table, default: { separator = " ", times = 1 })
       Default separator and repetition count for `delite.join()`.
 
@@ -102,9 +106,10 @@ Call `require("delite").setup(opts)` with any subset of the following options:
 
   delite.subword_next()                                *delite.subword_next()*
   delite.subword_prev()                                *delite.subword_prev()*
-      Move to the next or previous subword/delimiter boundary. Usable in
-      Normal, Visual, and Operator-pending modes (`d`, `c`, `y`, `v`).
-
+  delite.subword_end()                                  *delite.subword_end()*
+      Move to the next, previous, or end subword boundary. Usable in Normal,
+      Visual, and Operator-pending modes (`d`, `c`, `y`, `v`). `subword_end()`
+      is inclusive in Operator-pending mode (like `e`).
   delite.subword_inner()                              *delite.subword_inner()*
   delite.subword_around()                            *delite.subword_around()*
       Select the inner or around subword (including adjacent delimiter/space)

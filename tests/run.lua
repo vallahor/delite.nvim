@@ -478,7 +478,8 @@ end)
 
 test("long line and >256-byte token window expansion", function()
 	delite.setup({ delimiters = { "_" } })
-	local long_word = "A" .. string.rep("b", 400)
+	local matcher = require("delite.matcher")
+	local long_word = "A" .. string.rep("b", 399) -- 400 bytes
 	local prefix = string.rep("foo_bar ", 500)
 	set_buf_with_cursor({ prefix .. long_word .. "|" })
 	delite.previous_word()
@@ -487,8 +488,141 @@ test("long line and >256-byte token window expansion", function()
 	set_buf_with_cursor({ "|" .. long_word .. "_tail" })
 	delite.next_word()
 	eq(get_lines()[1], "_tail")
+
+	-- Tokenization motions & text-object bounds must not truncate >256-byte tokens
+	local line = long_word .. "_tail"
+	local s, e = matcher.find_subword_bounds(line, 200, delite.config, false)
+	eq({ s, e }, { 0, 400 })
+	eq(matcher.next_subword_col(line, 0, delite.config), 400)
+	eq(matcher.prev_subword_col(line, 400, delite.config), 0)
+	eq(matcher.end_subword_col(line, 0, delite.config), 399)
 end)
--- ============================================================================
+
+test("find_pair_edit respects disable_right and disable_right_default_pairs", function()
+	local matcher = require("delite.matcher")
+	delite.setup({ disable_right_default_pairs = true })
+	local buf = set_buf_with_cursor({ "(|)" })
+	local ctx_right = {
+		direction = "right",
+		line = { text = "()", slice = nil, row = 0, col = 2 },
+		lookup_line = { valid = true },
+	}
+	eq(matcher.find_pair_edit(buf, ctx_right, "", delite.config), nil)
+
+	local ctx_left = {
+		direction = "left",
+		line = { text = "()", slice = nil, row = 0, col = 1 },
+		lookup_line = { valid = true },
+	}
+	local left_edit = matcher.find_pair_edit(buf, ctx_left, "", delite.config)
+	eq(left_edit ~= nil, true)
+
+	delite.setup({ disable_right = true })
+	eq(matcher.find_pair_edit(buf, ctx_right, "", delite.config), nil)
+end)
+
+test("UTF-8 cursor landing in previous_word_normal_mode and subword_textobject", function()
+	delite.setup({ delimiters = { "_" } })
+	set_buf_with_cursor({ "caféBar" })
+	vim.o.virtualedit = ""
+	vim.api.nvim_win_set_cursor(0, { 1, 7 }) -- 'r' in Bar (caf=3, é=2, B=1, a=1, r=1 -> last byte idx 7)
+	delite.previous_word_normal_mode()
+	eq(get_lines()[1], "café")
+	-- Start byte of 'é' is 3 (0-indexed), not 4 (continuation byte)
+	eq(vim.api.nvim_win_get_cursor(0), { 1, 3 })
+
+	set_buf_with_cursor({ "café_leite" })
+	vim.api.nvim_win_set_cursor(0, { 1, 1 })
+	delite.subword_inner()
+	vim.cmd("normal! d")
+	eq(get_lines()[1], "_leite")
+end)
+
+test("join with count joins multiple lines", function()
+	delite.setup()
+	set_buf_with_cursor({
+		"a|",
+		"  b",
+		"  c",
+		"  d",
+	})
+	delite.join({ count = 2 })
+	eq(get_lines(), { "a b c", "  d" })
+end)
+
+test("previous_normal_mode and next_normal_mode support dot-repeat", function()
+	delite.setup()
+	set_buf_with_cursor({ "(())" })
+	vim.o.virtualedit = ""
+	vim.api.nvim_win_set_cursor(0, { 1, 1 }) -- inner '('
+	delite.previous_normal_mode()
+	eq(get_lines()[1], "()")
+
+	set_buf_with_cursor({ "abcd" })
+	vim.api.nvim_win_set_cursor(0, { 1, 0 })
+	delite.next_normal_mode()
+	eq(get_lines()[1], "bcd")
+	vim.cmd("normal! .")
+	eq(get_lines()[1], "cd")
+end)
+
+test("subword_end motion in normal and operator-pending modes", function()
+	delite.setup({ delimiters = { "_" }, split_acronym = true })
+	set_buf_with_cursor({ "XMLHttpRequest_test" })
+	vim.o.virtualedit = ""
+	vim.api.nvim_win_set_cursor(0, { 1, 0 })
+	delite.subword_end()
+	eq(vim.api.nvim_win_get_cursor(0), { 1, 2 }) -- 'L'
+	delite.subword_end()
+	eq(vim.api.nvim_win_get_cursor(0), { 1, 6 }) -- 'p'
+	delite.subword_end()
+	eq(vim.api.nvim_win_get_cursor(0), { 1, 13 }) -- 't'
+	delite.subword_end()
+	eq(vim.api.nvim_win_get_cursor(0), { 1, 14 }) -- '_'
+	delite.subword_end()
+	eq(vim.api.nvim_win_get_cursor(0), { 1, 18 }) -- 't'
+
+	-- Operator-pending `d` + subword_end is inclusive
+	vim.keymap.set("o", "<Plug>(test_se)", delite.subword_end)
+	set_buf_with_cursor({ "camelCase" })
+	vim.api.nvim_win_set_cursor(0, { 1, 0 })
+	vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("d<Plug>(test_se)", true, false, true), "tx", false)
+	eq(get_lines()[1], "Case")
+end)
+
+test("subword_next in operator-pending mode at EOF includes last char", function()
+	delite.setup()
+	vim.keymap.set("o", "<Plug>(test_sn)", delite.subword_next)
+	set_buf_with_cursor({ "fooBar" })
+	vim.o.virtualedit = ""
+	vim.api.nvim_win_set_cursor(0, { 1, 3 }) -- 'B'
+	vim.api.nvim_feedkeys(vim.api.nvim_replace_termcodes("d<Plug>(test_sn)", true, false, true), "tx", false)
+	eq(get_lines()[1], "foo")
+end)
+
+test("skip_delimiters option in subword_next, subword_prev, and subword_end", function()
+	delite.setup({ delimiters = { "_", "-" }, skip_delimiters = true })
+	set_buf_with_cursor({ "foo_bar-baz" })
+	vim.o.virtualedit = ""
+	vim.api.nvim_win_set_cursor(0, { 1, 0 })
+
+	delite.subword_next()
+	eq(vim.api.nvim_win_get_cursor(0), { 1, 4 }) -- 'b' in bar
+	delite.subword_next()
+	eq(vim.api.nvim_win_get_cursor(0), { 1, 8 }) -- 'b' in baz
+
+	delite.subword_prev()
+	eq(vim.api.nvim_win_get_cursor(0), { 1, 4 })
+	delite.subword_prev()
+	eq(vim.api.nvim_win_get_cursor(0), { 1, 0 })
+
+	delite.subword_end()
+	eq(vim.api.nvim_win_get_cursor(0), { 1, 2 }) -- 'o'
+	delite.subword_end()
+	eq(vim.api.nvim_win_get_cursor(0), { 1, 6 }) -- 'r'
+	delite.subword_end()
+	eq(vim.api.nvim_win_get_cursor(0), { 1, 10 }) -- 'z'
+end)
 -- Summary
 -- ============================================================================
 
